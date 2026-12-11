@@ -1,0 +1,39 @@
+[
+  {
+    "id": "portugal",
+    "name": "ポルトガル",
+    "scope": "international",
+    "type": "country",
+    "attributes": {
+      "budget": { "min": 250000, "comfortable": 350000 },
+      "days": { "min": 6, "recommended": 8 },
+      "climate": ["warm", "any"],
+      "purposes": ["heritage", "city", "food", "beach"],
+      "solo": 5,
+      "english": 4,
+      "transport": 4
+    },
+    "scoring": {
+      "budget": {
+        "scores": {
+          "under15": 40,
+          "15to20": 40,
+          "20to30": 80,
+          "30to40": 100,
+          "40to50": 100,
+          "50to70": 100,
+          "over70": 100
+        },
+        "fallback": 40
+      },
+      "days": {
+        "scores": { "4": 40, "6": 80, "8": 100, "10": 100, "14": 100, "15plus": 100 },
+        "fallback": 40
+      },
+      "climate": {
+        "scores": { "warm": 100, "cool": 70, "cold": 50, "any": 100 },
+        "fallback": 50
+      }
+    }
+  }
+]
