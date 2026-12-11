@@ -193,7 +193,8 @@
 
   </main>
 
-  <script>
+  <script type="module">
+    import { scoreDestination } from "./js/scoring.js";
 
     const questions = [
 
@@ -549,7 +550,7 @@
 
     nextButton.addEventListener(
       "click",
-      function () {
+      async function () {
 
         const question =
           questions[currentQuestion];
@@ -582,12 +583,7 @@
 
         } else {
 
-          const portugalScore = calculatePortugalScore();
-
-alert(
-  "ポルトガルの予算相性：" + portugalScore + "点" 
-  
-);
+          await showResult();
 
         }
 
@@ -614,71 +610,33 @@ alert(
 
       }
     );
-const destinations = [
-  {
-    name: "ポルトガル",
-    code: "portugal",
 
-    budget: {
-      min: 250000,
-      comfortable: 350000
-    },
+    async function showResult() {
+      nextButton.disabled = true;
+      backButton.disabled = true;
+      optionsContainer.inert = true;
 
-    days: {
-      min: 6,
-      recommended: 8
-    },
-    climate: ["warm", "any"],
+      try {
+        const response = await fetch("./data/destinations.json");
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
 
-purposes: [
-  "heritage",
-  "city",
-  "food",
-  "beach"
-],
-    solo: 5,
-english: 4,
-transport: 4
-  }
-];
-    
- function calculatePortugalScore() {
-  const budgetScores = {
-    under15: 40,
-    "15to20": 40,
-    "20to30": 80,
-    "30to40": 100,
-    "40to50": 100,
-    "50to70": 100,
-    over70: 100
-  };
+        const destinations = await response.json();
+        const portugal = destinations.find(destination => destination.id === "portugal");
+        const { total } = scoreDestination(answers, portugal);
+        alert(portugal.name + "の予算相性：" + total + "点");
+      } catch (error) {
+        console.error("診断結果の計算に失敗しました。", error);
+        alert("旅行先データを読み込めませんでした。時間をおいて「次へ」を押し、もう一度お試しください。");
+      } finally {
+        optionsContainer.inert = false;
+        backButton.disabled = false;
+        nextButton.disabled = false;
+      }
+    }
 
-  const daysScores = {
-    "4": 40,
-    "6": 80,
-    "8": 100,
-    "10": 100,
-    "14": 100,
-    "15plus": 100
-  };
-   const climateScores = {
-  warm: 100,
-  cool: 70,
-  cold: 50,
-  any: 100
-};
-
-  const budgetScore = budgetScores[answers.budget] ?? 40;
-  const daysScore = daysScores[answers.days] ?? 40;
-const climateScore = climateScores[answers.climate] ?? 50;
-  return Math.round(
-  (budgetScore + daysScore + climateScore) / 3
-);
-}
-
-
-showQuestion();
-    
+    showQuestion();
 
   </script>
 
