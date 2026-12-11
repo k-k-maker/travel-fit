@@ -20,3 +20,17 @@ node --test tests/scoring.test.mjs
 予算7択・日数6択・気候4択の全168通りを、移行前のポルトガルの採点関数と比較します。既定点、旅行先ごとのルール、無効なルールも確認します。
 
 ブラウザで確認する場合は、Python 3が使える環境でリポジトリのルートから `python3 -m http.server 8000` を実行し、`http://localhost:8000/` を開きます。旅行先データの読み込みにはHTTP配信が必要です。GitHub Pagesではファイルをそのまま配信できます。
+
+### ブラウザでの回帰テスト
+
+Playwrightと対象ブラウザを利用できる開発環境では、以下で実行できます。Playwrightはテスト時だけ使います。
+
+```sh
+node --test tests/browser-checks.cjs
+TRAVEL_FIT_BROWSER=webkit node --test tests/browser-checks.cjs
+TRAVEL_FIT_BROWSER=firefox node --test tests/browser-checks.cjs
+```
+
+システムのブラウザを使う場合は、実行ファイルを `TRAVEL_FIT_BROWSER_EXECUTABLE` で指定します。スマートフォン幅とPC幅での通常操作、旧ブラウザ向けのAPI互換性、採点モジュール・旅行先データの取得失敗、通信タイムアウト、保存失敗を確認します。
+
+採点用JavaScriptと旅行先データの読み込みには、合わせて10秒の上限があります。通信が遅い場合にも読み込む時間を確保しつつ、回答を保持した状態で再試行できるようにするためです。採点表に必須の項目・選択肢・有効な点数・既定点がそろっていない場合は、結果の表示を中止します。

@@ -187,14 +187,16 @@
       ← 前の質問へ
     </button>
 
+    <p class="subtext" id="storageStatus" role="status" hidden></p>
+    <p class="subtext" id="resultStatus" role="status" hidden></p>
+
     <a class="back-home" href="index.html">
       ← トップページへ戻る
     </a>
 
   </main>
 
-  <script type="module">
-    import { scoreDestination } from "./js/scoring.js";
+  <script>
 
     const questions = [
 
@@ -436,6 +438,8 @@
     ];
 
 
+    const resultTimeoutMs = 10000;
+    let resultAttempt = 0;
     let currentQuestion = 0;
 
     const answers = {};
@@ -464,6 +468,10 @@
 
 
     function showQuestion() {
+
+      const resultStatus = document.getElementById("resultStatus");
+      resultStatus.hidden = true;
+      resultStatus.textContent = "";
 
       const question =
         questions[currentQuestion];
@@ -561,10 +569,15 @@
         }
 
 
-        localStorage.setItem(
-          "travelFitAnswers",
-          JSON.stringify(answers)
-        );
+        const storageStatus = document.getElementById("storageStatus");
+        try {
+          localStorage.setItem("travelFitAnswers", JSON.stringify(answers));
+          storageStatus.hidden = true;
+        } catch (error) {
+          storageStatus.hidden = false;
+          storageStatus.textContent =
+            "このブラウザでは回答を保存できませんでした。このページを開いたまま診断を続けられます。";
+        }
 
 
         if (
@@ -611,28 +624,69 @@
       }
     );
 
+    async function loadResult(signal, attempt) {
+      const modulePath = attempt === 1
+        ? "./js/scoring.js"
+        : "./js/scoring.js?retry=" + attempt;
+      const { findDestination, scoreDestination } = await import(modulePath);
+      const response = await fetch("./data/destinations.json", {
+        signal,
+        cache: attempt === 1 ? "default" : "reload"
+      });
+      if (!response.ok) {
+        throw new Error("HTTP " + response.status);
+      }
+
+      const portugal = findDestination(await response.json(), "portugal");
+      const requiredScoreOptions = Object.fromEntries(
+        ["budget", "days", "climate"].map(key => [
+          key,
+          questions.find(question => question.key === key).options.map(option => option.value)
+        ])
+      );
+      const { total } = scoreDestination(answers, portugal, requiredScoreOptions);
+      return portugal.name + "の予算相性：" + total + "点";
+    }
+
     async function showResult() {
+      const status = document.getElementById("resultStatus");
+      const optionButtons = optionsContainer.querySelectorAll("button");
+      const controller = new AbortController();
+      let timer;
+      let timedOut = false;
+
       nextButton.disabled = true;
       backButton.disabled = true;
-      optionsContainer.inert = true;
+      optionButtons.forEach(button => { button.disabled = true; });
+      status.hidden = false;
+      status.textContent = "診断結果を読み込んでいます…";
 
       try {
-        const response = await fetch("./data/destinations.json");
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
-        }
+        const timeout = new Promise((resolve, reject) => {
+          timer = setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+            reject(new Error("診断結果の読み込みがタイムアウトしました。"));
+          }, resultTimeoutMs);
+        });
 
-        const destinations = await response.json();
-        const portugal = destinations.find(destination => destination.id === "portugal");
-        const { total } = scoreDestination(answers, portugal);
-        alert(portugal.name + "の予算相性：" + total + "点");
+        const message = await Promise.race([
+          loadResult(controller.signal, ++resultAttempt),
+          timeout
+        ]);
+        status.hidden = true;
+        status.textContent = "";
+        alert(message);
       } catch (error) {
-        console.error("診断結果の計算に失敗しました。", error);
-        alert("旅行先データを読み込めませんでした。時間をおいて「次へ」を押し、もう一度お試しください。");
+        console.error("診断結果を表示できませんでした。", error);
+        status.textContent = timedOut
+          ? "診断結果の読み込みがタイムアウトしました。通信状況を確認して「次へ」を押してください。"
+          : "診断結果を読み込めませんでした。「次へ」を押すと、回答を保持したまま再試行できます。";
       } finally {
-        optionsContainer.inert = false;
-        backButton.disabled = false;
+        clearTimeout(timer);
         nextButton.disabled = false;
+        backButton.disabled = false;
+        optionButtons.forEach(button => { button.disabled = false; });
       }
     }
 
